@@ -2,4 +2,3 @@ streamlit
 openai
 huggingface_hub
 python-dotenv
-configparser
