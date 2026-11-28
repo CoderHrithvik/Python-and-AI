@@ -1,4 +1,8 @@
 streamlit
 openai
 huggingface_hub
+<<<<<<< HEAD:Ai Teaching Assistant enhanced/Teaching assistant with memory/requirements.txt
 python-dotenv
+=======
+python-dotenv
+>>>>>>> 55888356fbad12e9ba5bc2583106f611f4056b4b:Teaching assistant with memory/requirements.txt
