@@ -1,5 +1,6 @@
 import streamlit as st
 import io
+from PIL import Image
 
 # ==============================
 # CHOOSE YOUR AI PROVIDER
@@ -10,6 +11,37 @@ from groq import generate_response
 
 # Hugging Face alternative:
 # from hf import generate_response
+
+# ==============================
+# TUTOR PROMPTS
+# ==============================
+
+TUTOR = """
+You are a friendly and helpful AI tutor.
+
+Explain concepts clearly and accurately.
+Adapt your explanation to the requested learning style.
+"""
+
+STYLES = {
+    "Simple": (
+        "Explain the topic simply using clear language "
+        "appropriate for a beginner."
+    ),
+    "Detailed": (
+        "Provide a detailed explanation with examples "
+        "and useful context."
+    ),
+    "Quiz me": (
+        "Do not immediately give the full answer. "
+        "First provide a helpful hint and then ask a "
+        "single question that checks understanding."
+    )
+}
+
+
+def build_tutor(subject, style):
+    return f"{TUTOR} The subject is {subject}. {STYLES[style]}"
 
 
 # ==============================
@@ -27,16 +59,19 @@ def setup_ui():
     st.title("🤖 AI Teaching Assistant")
 
     st.write(
-        "Ask me anything about various subjects, "
-        "and I'll provide an insightful answer."
+        "Upload a photo, choose a subject and a teaching "
+        "style, and get an AI explanation."
     )
 
-    # Create conversation history
+    # ==============================
+    # SESSION STATE
+    # ==============================
+
     if "history" not in st.session_state:
         st.session_state.history = []
 
     # ==============================
-    # BUTTONS
+    # TOP BUTTONS
     # ==============================
 
     col_clear, col_export = st.columns([1, 2])
@@ -44,12 +79,11 @@ def setup_ui():
     with col_clear:
 
         if st.button(
-            "🧹 Clear Conversation",
+            "🧹 Clear History",
             use_container_width=True
         ):
 
             st.session_state.history = []
-
             st.rerun()
 
     with col_export:
@@ -58,17 +92,17 @@ def setup_ui():
 
             export_text = ""
 
-            for idx, qa in enumerate(
+            for idx, item in enumerate(
                 st.session_state.history,
                 start=1
             ):
 
                 export_text += (
-                    f"Q{idx}: {qa['question']}\n"
-                )
-
-                export_text += (
-                    f"A{idx}: {qa['answer']}\n\n"
+                    f"Entry {idx}\n"
+                    f"Subject: {item['subject']}\n"
+                    f"Style: {item['style']}\n\n"
+                    f"{item['answer']}\n\n"
+                    f"{'-' * 50}\n\n"
                 )
 
             bio = io.BytesIO(
@@ -76,49 +110,90 @@ def setup_ui():
             )
 
             st.download_button(
-                label="📥 Export Chat History",
+                label="📥 Export History",
                 data=bio,
-                file_name=(
-                    "AI_Teaching_Assistant_"
-                    "Conversation.txt"
-                ),
+                file_name="AI_Teaching_Assistant_History.txt",
                 mime="text/plain",
                 use_container_width=True
             )
 
+    st.divider()
+
     # ==============================
-    # QUESTION INPUT
+    # INPUTS
     # ==============================
 
-    user_input = st.text_input(
-        "Enter your question here:",
-        placeholder="Example: What is photosynthesis?"
+    uploaded_file = st.file_uploader(
+        "Upload a photo",
+        type=["png", "jpg", "jpeg"]
     )
 
+    subject = st.text_input(
+        "Subject",
+        placeholder="Example: Biology"
+    )
+
+    style = st.selectbox(
+        "Teaching Style",
+        list(STYLES.keys())
+    )
+
+    length_choice = st.select_slider(
+        "Answer Length",
+        options=["Short", "Medium", "Long"],
+        value="Medium"
+    )
+
+    token_map = {
+        "Short": 300,
+        "Medium": 700,
+        "Long": 1000
+    }
+
+    max_tokens = token_map[length_choice]
+
     # ==============================
-    # ASK BUTTON
+    # GENERATE BUTTON
     # ==============================
 
     if st.button(
-        "Ask",
+        "Generate Explanation",
         use_container_width=True
     ):
 
-        if user_input.strip():
+        if uploaded_file and subject:
+
+            image = Image.open(uploaded_file)
+
+            thumbnail = image.copy()
+            thumbnail.thumbnail((120, 120))
+
+            tutor_prompt = build_tutor(
+                subject,
+                style
+            )
+
+            prompt = (
+                f"{tutor_prompt}\n\n"
+                f"Explain the uploaded image in relation "
+                f"to the subject '{subject}'."
+            )
 
             with st.spinner(
-                "Generating AI response..."
+                "Generating explanation..."
             ):
 
                 response = generate_response(
-                    user_input.strip(),
+                    prompt,
                     temperature=0.3,
-                    max_tokens=512
+                    max_tokens=max_tokens
                 )
 
             st.session_state.history.append(
                 {
-                    "question": user_input.strip(),
+                    "thumbnail": thumbnail,
+                    "subject": subject,
+                    "style": style,
                     "answer": response
                 }
             )
@@ -128,77 +203,56 @@ def setup_ui():
         else:
 
             st.warning(
-                "⚠️ Please enter a question before "
-                "clicking Ask."
+                "⚠️ Please upload a photo and enter a subject."
             )
 
     # ==============================
-    # CONVERSATION HISTORY
+    # HISTORY
     # ==============================
 
-    st.markdown("### Conversation History")
+    st.markdown("## History")
 
-    st.markdown(
-        """
-        <style>
+    if not st.session_state.history:
 
-        .history-box {
-            max-height: 400px;
-            overflow-y: auto;
-            border: 1px solid #ddd;
-            padding: 12px;
-            background-color: #f9f9f9;
-            border-radius: 6px;
-            font-family: 'Segoe UI',
-                         Tahoma,
-                         Geneva,
-                         Verdana,
-                         sans-serif;
-        }
+        st.info("No explanations yet.")
 
-        .question {
-            font-weight: 600;
-            color: #0a6ebd;
-            margin-top: 12px;
-            margin-bottom: 4px;
-        }
+    else:
 
-        .answer {
-            margin-bottom: 16px;
-            white-space: pre-wrap;
-            color: #333;
-        }
+        for idx, item in enumerate(
+            st.session_state.history,
+            start=1
+        ):
 
-        </style>
-        """,
-        unsafe_allow_html=True
-    )
+            col1, col2 = st.columns(
+                [1, 4]
+            )
 
-    history_html = '<div class="history-box">'
+            with col1:
 
-    for idx, qa in enumerate(
-        st.session_state.history,
-        start=1
-    ):
+                st.image(
+                    item["thumbnail"],
+                    width=120
+                )
 
-        history_html += (
-            f'<div class="question">'
-            f'Q{idx}: {qa["question"]}'
-            f'</div>'
-        )
+            with col2:
 
-        history_html += (
-            f'<div class="answer">'
-            f'A{idx}: {qa["answer"]}'
-            f'</div>'
-        )
+                st.markdown(
+                    f"### Explanation {idx}"
+                )
 
-    history_html += "</div>"
+                st.markdown(
+                    f"**Subject:** {item['subject']}"
+                )
 
-    st.markdown(
-        history_html,
-        unsafe_allow_html=True
-    )
+                st.markdown(
+                    f"**Style:** {item['style']}"
+                )
+
+                st.write(
+                    item["answer"]
+                )
+
+            st.divider()
 
 
 # ==============================
