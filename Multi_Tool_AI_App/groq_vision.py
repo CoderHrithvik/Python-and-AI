@@ -24,7 +24,7 @@ TUTOR = (
 
 def get_client():
     key = getattr(config, "GROQ_API_KEY", "")
-    if not key or key == "YOUR_GROQ_API_KEY":
+    if not key or key == "hf_kApEQGlESZEVSpjEKoDHGzEBdoCogbEFjaGROQ_API_KEY":
         return None
     return OpenAI(api_key=key, base_url=GROQ_URL)
 

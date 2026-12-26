@@ -1,4 +1,3 @@
-# groq.py  (pip install openai)
 import config
 from openai import OpenAI
 
@@ -7,14 +6,13 @@ MODELS = getattr(config, "GROQ_MODELS", ["openai/gpt-oss-20b", "openai/gpt-oss-1
 
 def generate_response(prompt: str, temperature: float = 0.3, max_tokens: int = 512) -> str:
     key = getattr(config, "GROQ_API_KEY", None)
-    if not key or key == "YOUR_GROQ_API_KEY":
+    if not key or key == "hf_kApEQGlESZEVSpjEKoDHGzEBdoCogbEFjaGROQ_API_KEY":
         return "Error: GROQ_API_KEY missing. Paste your Groq key into the .env file."
     c = OpenAI(api_key=key, base_url=GROQ_URL)
 
     last_err = None
     for m in MODELS:
         try:
-            # gpt-oss models think before they answer; "low" keeps the thinking short so the answer fits
             extra = {"reasoning_effort": "low"} if "gpt-oss" in m else {}
             r = c.chat.completions.create(
                 model=m,
@@ -26,7 +24,7 @@ def generate_response(prompt: str, temperature: float = 0.3, max_tokens: int = 5
             text = r.choices[0].message.content
             if text and text.strip():
                 return text
-            last_err = Exception(f"{m} gave an empty answer")  # try the next model
+            last_err = Exception(f"{m} gave an empty answer")
         except Exception as e:
             last_err = e
 
